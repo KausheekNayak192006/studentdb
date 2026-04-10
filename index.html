@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Dashboard | Exp 5</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+        }
+
+        body { 
+            font-family: 'Inter', system-ui, sans-serif; 
+            background-color: var(--bg); 
+            color: var(--text);
+            margin: 0; padding: 20px;
+            display: grid; grid-template-columns: 350px 1fr; gap: 30px;
+        }
+
+        /* Form Styling */
+        .sidebar { background: var(--card); padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); height: fit-content; }
+        h2 { margin-top: 0; font-size: 1.5rem; color: var(--primary); }
+        
+        input, textarea { 
+            width: 100%; padding: 10px; margin: 8px 0 15px 0;
+            border: 1px solid #e2e8f0; border-radius: 6px; box-sizing: border-box;
+            font-size: 14px;
+        }
+
+        button { 
+            width: 100%; padding: 12px; border: none; border-radius: 6px;
+            font-weight: 600; cursor: pointer; transition: 0.2s;
+        }
+
+        .btn-add { background: var(--primary); color: white; }
+        .btn-add:hover { background: #4338ca; }
+
+        /* User Grid Styling */
+        .main-content { display: flex; flex-direction: column; gap: 20px; }
+        .user-grid { 
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; 
+        }
+
+        .user-card { 
+            background: var(--card); padding: 20px; border-radius: 12px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); border: 1px solid #f1f5f9;
+            position: relative;
+        }
+
+        .user-card h3 { margin: 0 0 5px 0; color: var(--text); }
+        .user-card p { font-size: 14px; color: #64748b; margin: 5px 0; }
+        .badge { background: #e0e7ff; color: #4338ca; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-right: 5px; }
+
+        .btn-delete { 
+            background: none; color: var(--danger); font-size: 12px; 
+            text-decoration: underline; padding: 0; width: auto; margin-top: 15px;
+        }
+
+        @media (max-width: 800px) {
+            body { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>Add New User</h2>
+        <input id="name" placeholder="Full Name" />
+        <input id="email" placeholder="Email Address" />
+        <div style="display: flex; gap: 10px;">
+            <input id="age" type="number" placeholder="Age" />
+            <input id="rollNo" placeholder="Roll No" />
+        </div>
+        <input id="hobbies" placeholder="Hobbies (gaming, coding...)" />
+        <textarea id="bio" rows="3" placeholder="Write a short bio..."></textarea>
+        <button class="btn-add" onclick="addUser()">Create User</button>
+    </div>
+
+    <div class="main-content">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 style="color: var(--text)">Class Students</h2>
+            <div id="status" style="font-size: 12px; color: #94a3b8;"></div>
+        </div>
+        <div id="userList" class="user-grid">
+            </div>
+    </div>
+
+    <script>
+        const API = "http://localhost:3000/api/users";
+
+        async function addUser() {
+            const status = document.getElementById("status");
+            const data = {
+                name: document.getElementById("name").value,
+                email: document.getElementById("email").value,
+                age: document.getElementById("age").value,
+                rollNo: document.getElementById("rollNo").value,
+                hobbies: document.getElementById("hobbies").value.split(',').map(s => s.trim()),
+                bio: document.getElementById("bio").value
+            };
+
+            status.innerText = "Saving...";
+            
+            try {
+                const res = await fetch(API, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+
+                if (res.ok) {
+                    clearForm();
+                    loadUsers();
+                } else {
+                    const err = await res.json();
+                    alert("Error: " + (err.error || "Check duplicate email/rollNo"));
+                }
+            } catch (e) {
+                alert("Server is not running!");
+            } finally {
+                status.innerText = "";
+            }
+        }
+
+        async function loadUsers() {
+            try {
+                const res = await fetch(API);
+                const users = await res.json();
+                const container = document.getElementById("userList");
+
+                container.innerHTML = users.map(u => `
+                    <div class="user-card">
+                        <h3>${u.name}</h3>
+                        <p><strong>Email:</strong> ${u.email}</p>
+                        <p><strong>Roll No:</strong> ${u.rollNo || 'N/A'}</p>
+                        <div style="margin: 10px 0;">
+                            ${u.hobbies.map(h => `<span class="badge">${h}</span>`).join('')}
+                        </div>
+                        <p style="font-style: italic;">"${u.bio || 'No bio...'}"</p>
+                        <button class="btn-delete" onclick="deleteUser('${u._id}')">Delete Account</button>
+                    </div>
+                `).join("");
+            } catch (e) {
+                console.error("Fetch failed");
+            }
+        }
+
+        async function deleteUser(id) {
+            if(!confirm("Delete this user?")) return;
+            await fetch(`${API}/${id}`, { method: "DELETE" });
+            loadUsers();
+        }
+
+        function clearForm() {
+            ['name', 'email', 'age', 'rollNo', 'hobbies', 'bio'].forEach(id => {
+                document.getElementById(id).value = "";
+            });
+        }
+
+        loadUsers();
+    </script>
+</body>
+</html>
